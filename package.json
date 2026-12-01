@@ -18,7 +18,7 @@
     "package": "ares-package dist -o build",
     "install:tv": "ares-install --device tv build/com.shuyangli.fractals_0.1.0_all.ipk",
     "launch": "ares-launch --device tv com.shuyangli.fractals",
-    "deploy": "npm run build && npm run package && npm run install:tv && npm run launch",
+    "deploy": "./deploy.sh",
     "inspect": "ares-inspect --device tv --app com.shuyangli.fractals --open"
   },
   "devDependencies": {

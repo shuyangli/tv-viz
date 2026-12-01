@@ -55,23 +55,19 @@ runs. A scene that sets `feedback` can read its own previous frame through `u_pr
 
 ## Deploy to the TV
 
-One-time, on the TV: install **Developer Mode** from the LG Content Store, sign in,
-turn on *Dev Mode Status* and *Key Server*. Then on this machine:
+On the TV, install **Developer Mode** from the LG Content Store, sign in with an LG
+developer account and turn on *Dev Mode Status*. Then:
 
 ```bash
-TV_IP=192.168.1.42 npm run tv:setup
-npm run tv:key     # enter the passphrase shown in the Developer Mode app
+./deploy.sh
 ```
 
-Every deploy after that:
-
-```bash
-npm run deploy
-```
-
-That builds, packages the `.ipk`, installs it, and launches it. `npm run inspect`
-opens remote DevTools against the running app. Developer Mode sessions expire after
-50 hours unless you extend them in the app.
+That checks the TV is reachable, opens the ssh tunnel the webOS CLI needs, builds,
+packages the `.ipk`, installs it and launches it. It is pre-configured for the CX at
+192.168.1.98; `TV_IP=` overrides the address and `TV_PASSPHRASE=` supplies the key
+passphrase shown in the Developer Mode app instead of typing it. Developer Mode sessions
+expire after 50 hours unless you extend them in the app. `npm run inspect` opens remote
+DevTools against the running app.
 
 ## Why it is built this way
 
