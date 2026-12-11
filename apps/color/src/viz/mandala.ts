@@ -8,6 +8,10 @@ const RADII = [3.0, 2.3, 1.78, 1.38, 1.07, 0.83, 0.63, 0.46, 0.32, 0.19]
 /** Petals per ring; the shader's ring() calls use the same counts. */
 const PETALS = [24, 24, 18, 18, 12, 18, 12, 12, 6, 6]
 
+/** How far rings swell with the music, and how much a beat enlarges the central seed. */
+const RING_SWELL = 0.07
+const SEED_KICK = 1.4
+
 const wrap = (time: number, rate: number, period = 1): number => (time * rate) % period
 
 export const mandala: Visualization = {
@@ -117,7 +121,7 @@ vec3 viz(vec2 p, vec2 uv) {
   return mix(vec3(grey), col, 2.0 - min(v, 1.0)) * v;
 }
 `,
-  uniforms(time) {
+  uniforms(time, _dt, audio) {
     const breath = wrap(time, 0.19, TAU)
     const swell = wrap(time, 0.071, TAU)
     const depth = wrap(time, 0.113, TAU)
@@ -130,7 +134,12 @@ vec3 viz(vec2 p, vec2 uv) {
     for (let i = 0; i < RADII.length; i++) {
       const outer = i === 0 ? 0.4 : 1
       const radius =
-        RADII[i] * (1 + outer * (0.05 * Math.sin(breath + i * 0.85) + 0.03 * Math.sin(swell - i * 1.9)))
+        RADII[i] *
+        (1 +
+          outer *
+            (0.05 * Math.sin(breath + i * 0.85) +
+              0.03 * Math.sin(swell - i * 1.9) +
+              RING_SWELL * (i % 2 === 0 ? audio.bass : audio.mid)))
       const petal = i === 0 ? 0.2 + 0.04 * Math.sin(depth) : 0.34 + 0.13 * Math.sin(depth + i * 2.3)
       const s = 0.5 + 0.5 * Math.sin(split + i * 1.7)
       const alt = i === 0 ? 0 : 0.3 * s * s * (3 - 2 * s)
@@ -144,7 +153,7 @@ vec3 viz(vec2 p, vec2 uv) {
     return {
       ...rings,
       u_th: [wrap(time, 1 / 173), wrap(time, 1 / 107), wrap(time, 1 / 71), wrap(time, 1 / 43)],
-      u_hue: [0.05 + 0.012 * Math.sin(wrap(time, 0.27, TAU)), wrap(time, 0.021), 0.45 + 0.3 * Math.sin(wrap(time, 0.083, TAU)), wrap(time, 0.052)],
+      u_hue: [(0.05 + 0.012 * Math.sin(wrap(time, 0.27, TAU))) * (1 + SEED_KICK * audio.beat), wrap(time, 0.021), 0.45 + 0.3 * Math.sin(wrap(time, 0.083, TAU)), wrap(time, 0.052)],
     }
   },
 }

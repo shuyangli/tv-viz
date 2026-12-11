@@ -4,6 +4,9 @@ const TAU = Math.PI * 2
 
 /** Forward speed in depth units per second. */
 const SPEED = 0.25
+/** Extra wall wobble at full bass and extra ring ripple at full mid-range. */
+const BASS_WOBBLE = 0.03
+const MID_RIPPLE = 0.07
 const RING_DENSITY = 2
 const WOBBLE_DENSITY = 1.3
 const COLOUR_DENSITY = 0.22
@@ -113,7 +116,7 @@ vec3 viz(vec2 p, vec2 uv) {
   return col;
 }
 `,
-  uniforms(time) {
+  uniforms(time, _dt, audio) {
     const twist = TWIST_BASE + TWIST_A * Math.sin(time * TWIST_A_RATE) + TWIST_B * Math.sin(time * TWIST_B_RATE + 1.7)
     const travelled =
       SPEED * TWIST_BASE * time -
@@ -147,14 +150,14 @@ vec3 viz(vec2 p, vec2 uv) {
         square * Math.cos(squareAngle),
         square * Math.sin(squareAngle),
       ],
-      u_spiral: [arms, twist, wrap(travelled + time * 0.017, 1), 0.012 + 0.035 * (0.5 + 0.5 * Math.sin(time * 0.043))],
+      u_spiral: [arms, twist, wrap(travelled + time * 0.017, 1), 0.012 + 0.035 * (0.5 + 0.5 * Math.sin(time * 0.043)) + BASS_WOBBLE * audio.bass],
       u_flow: [
         wrap(RING_DENSITY * SPEED * time, 1),
         wrap(WOBBLE_DENSITY * SPEED * time, TAU),
         wrap(COLOUR_DENSITY * SPEED * time + time * 0.013, 1),
         wrap(time * 0.11, TAU),
       ],
-      u_morph: [ringsOnly, spiralOnly, insetAmount, 0.12 * Math.max(0, Math.sin(time * 0.029 + 4))],
+      u_morph: [ringsOnly, spiralOnly, insetAmount, 0.12 * Math.max(0, Math.sin(time * 0.029 + 4)) + MID_RIPPLE * audio.mid],
       u_tint: [
         0.5 + 0.17 * Math.sin(time * 0.019),
         dark * dark * dark * (dark * (6 * dark - 15) + 10),

@@ -1,3 +1,4 @@
+import type { AudioFeatures } from '../audio/analyser'
 import { fragmentSource, PRESENT_SHADER, VERTEX_SHADER } from '../viz/glsl'
 import type { PaletteBlend } from '../viz/palette'
 import type { UniformValue, Visualization } from '../viz/types'
@@ -7,12 +8,15 @@ export interface Frame {
   /** Scene seconds at the current speed, and their advance since the last frame. */
   readonly time: number
   readonly dt: number
+  readonly audio: AudioFeatures
   readonly palette: PaletteBlend
   /** Added to every palette phase so colours rotate slowly; wrapped by the caller. */
   readonly paletteDrift: number
   /** Weight of the live scene over the frozen last frame of the one before it. */
   readonly blend: number
   readonly brightness: number
+  /** Fraction of the frame shown, 1 for all of it; slightly less punches the picture in on a beat. */
+  readonly zoom: number
   /** Pixels the scene shader may shade this frame. */
   readonly pixels: number
 }
@@ -51,7 +55,7 @@ const FRAMEWORK_UNIFORMS = [
   'u_palMix',
 ] as const
 
-const PRESENT_UNIFORMS = ['u_from', 'u_to', 'u_blend', 'u_brightness', 'u_noise'] as const
+const PRESENT_UNIFORMS = ['u_from', 'u_to', 'u_blend', 'u_brightness', 'u_zoom', 'u_noise'] as const
 
 type Locations = Record<string, WebGLUniformLocation | null>
 
@@ -173,7 +177,7 @@ export class Renderer {
     if (scene) {
       gl.useProgram(scene.program)
       this.setFrameworkUniforms(scene.uniforms, frame, width, height)
-      const values = frame.viz.uniforms(frame.time, frame.dt)
+      const values = frame.viz.uniforms(frame.time, frame.dt, frame.audio)
       for (const name of Object.keys(values)) this.setUniform(scene, name, values[name])
       gl.activeTexture(gl.TEXTURE0)
       gl.bindTexture(gl.TEXTURE_2D, this.targets[this.front].texture)
@@ -199,6 +203,7 @@ export class Renderer {
     gl.uniform1i(u.u_from, 1)
     gl.uniform1f(u.u_blend, frame.blend)
     gl.uniform1f(u.u_brightness, frame.brightness)
+    gl.uniform1f(u.u_zoom, frame.zoom)
     this.frameCount = (this.frameCount + 1) % 64
     gl.uniform2f(u.u_noise, this.frameCount * 17, this.frameCount * 29)
     gl.drawArrays(gl.TRIANGLES, 0, 3)

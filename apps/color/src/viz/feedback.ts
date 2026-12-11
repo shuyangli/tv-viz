@@ -5,6 +5,9 @@ const SQRT3 = Math.sqrt(3)
 const MAX_DT = 0.05
 const HALF_WIDTH = 1.6
 const GOLDEN = 0.6180339887
+/** Extra outward zoom per second at full bass, and how much a beat enlarges the seed orbs. */
+const BASS_BLOOM = 0.9
+const BEAT_SWELL = 0.5
 
 /** Steps by the golden ratio each frame so a pixel's rounding dither averages out instead of random-walking. */
 let ditherPhase = 0
@@ -121,7 +124,7 @@ vec3 viz(vec2 p, vec2 uv) {
   return c + (n - 0.5) * u_rates.w;
 }
 `,
-  uniforms(time, dtRaw) {
+  uniforms(time, dtRaw, audio) {
     const dt = Math.min(Math.max(dtRaw, 0), MAX_DT)
     if (dt > 0) ditherPhase = (ditherPhase + GOLDEN) % 1
 
@@ -129,7 +132,7 @@ vec3 viz(vec2 p, vec2 uv) {
     const pinwheel = smooth(0.2, 0.55, wander(time, 0.027, 0.0391, 0.0143, 5.0))
     const live = dt > 0 ? 1 : 0
 
-    const zoom = 0.15 + 1.0 * wander(time, 0.043, 0.0271, 0.0179, 0.0)
+    const zoom = 0.15 + 1.0 * wander(time, 0.043, 0.0271, 0.0179, 0.0) + BASS_BLOOM * audio.bass
     const spin = 2.0 * wander(time, 0.037, 0.0233, 0.0611, 1.0) * (1 - mirror)
     const scale = Math.exp(-zoom * dt)
     const cs = Math.cos(spin * dt) * scale
@@ -161,7 +164,9 @@ vec3 viz(vec2 p, vec2 uv) {
     const ra = lissajous(time, 0.29, 0.33, 0.7, 0.85)
     const rb = lissajous(time, 0.29, 0.33, 1.6, 0.85)
     const orbR = (i: number): number =>
-      (0.14 + 0.05 * Math.sin(time * (0.5 + 0.13 * i) + i * 1.9)) * (1 + 0.25 * Math.sin(time * (4.1 + 0.7 * i)))
+      (0.14 + 0.05 * Math.sin(time * (0.5 + 0.13 * i) + i * 1.9)) *
+      (1 + 0.25 * Math.sin(time * (4.1 + 0.7 * i))) *
+      (1 + BEAT_SWELL * audio.beat)
     const pulse = (hz: number, offset: number): number => smooth(0.2, 0.8, Math.sin(time * TAU * hz + offset))
     const invSq = (r: number): number => 1 / (r * r)
     const ringR1 = 0.3 + 0.12 * Math.sin(time * 0.23)
@@ -176,7 +181,7 @@ vec3 viz(vec2 p, vec2 uv) {
       u_sym: [mirror * live, pinwheel * live],
       u_gain: [5 * dt, threshold, 0.4 * dt],
       u_field: [fieldScale * Math.cos(fieldAngle), fieldScale * Math.sin(fieldAngle), (time * 0.045) % 1],
-      u_pulse: [pulse(0.83, 0.0), pulse(1.07, 2.0)],
+      u_pulse: [Math.max(pulse(0.83, 0.0), audio.beat), Math.max(pulse(1.07, 2.0), audio.treble)],
       u_dither: ditherPhase,
       u_hue: (time * 0.23) % 1,
       u_o1: [o1[0], o1[1], invSq(orbR(1))],

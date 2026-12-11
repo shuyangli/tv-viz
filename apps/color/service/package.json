@@ -1,0 +1,6 @@
+{
+  "name": "com.shuyangli.lightshow.audio",
+  "version": "0.1.0",
+  "description": "Relays WLED sound-sync packets to the Light Show app",
+  "main": "audio.js"
+}

@@ -70,17 +70,19 @@ export function fragmentSource(body: string): string {
   return PRELUDE + body + MAIN
 }
 
-/** Dissolves the outgoing scene's last frame into the live one; the noise breaks up banding in slow gradients. */
+/** Dissolves the outgoing scene's last frame into the live one, magnified by 1 / u_zoom; the noise breaks up banding in slow gradients. */
 export const PRESENT_SHADER = `${PRECISION}
 varying vec2 v_uv;
 uniform sampler2D u_from;
 uniform sampler2D u_to;
 uniform float u_blend;
 uniform float u_brightness;
+uniform float u_zoom;
 uniform vec2 u_noise;
 void main() {
-  vec3 to = texture2D(u_to, v_uv).rgb;
-  vec3 from = texture2D(u_from, v_uv).rgb;
+  vec2 uv = (v_uv - 0.5) * u_zoom + 0.5;
+  vec3 to = texture2D(u_to, uv).rgb;
+  vec3 from = texture2D(u_from, uv).rgb;
   vec2 q = fract((gl_FragCoord.xy + u_noise) * vec2(0.1031, 0.1030));
   q += dot(q, q.yx + 33.33);
   float n = fract((q.x + q.y) * q.x) - 0.5;

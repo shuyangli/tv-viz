@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
+import { SILENT, type AudioFeatures } from '../src/audio/analyser'
 import { resolutionStep } from '../src/render/renderer'
 import { VISUALIZATIONS } from '../src/viz'
 import { evalPalette, PaletteMixer, PALETTES } from '../src/viz/palette'
+
+const LOUD: AudioFeatures = { presence: 1, level: 1, bass: 1, mid: 1, treble: 1, beat: 1, bpm: 120 }
 
 describe('visualizations', () => {
   it('have unique ids', () => {
@@ -18,22 +21,24 @@ describe('visualizations', () => {
       })
 
       it('declares every uniform it sets', () => {
-        for (const name of Object.keys(viz.uniforms(1.5, 1 / 60))) {
+        for (const name of Object.keys(viz.uniforms(1.5, 1 / 60, SILENT))) {
           expect(viz.fragment).toMatch(new RegExp('uniform\\s+\\w+\\s+' + name + '\\s*;'))
         }
       })
 
-      it('keeps uniforms bounded and finite after weeks of running', () => {
+      it('keeps uniforms bounded and finite after weeks of running, silent or loud', () => {
         for (const time of [0, 12.34, 3600, 86400 * 30 + 0.123]) {
-          const values = viz.uniforms(time, 1 / 60)
-          for (const name of Object.keys(values)) {
-            const value = values[name]
-            const list = typeof value === 'number' ? [value] : value
-            expect(list.length).toBeGreaterThan(0)
-            expect(list.length).toBeLessThanOrEqual(4)
-            for (const x of list) {
-              expect(Number.isFinite(x)).toBe(true)
-              expect(Math.abs(x)).toBeLessThanOrEqual(1024)
+          for (const audio of [SILENT, LOUD]) {
+            const values = viz.uniforms(time, 1 / 60, audio)
+            for (const name of Object.keys(values)) {
+              const value = values[name]
+              const list = typeof value === 'number' ? [value] : value
+              expect(list.length).toBeGreaterThan(0)
+              expect(list.length).toBeLessThanOrEqual(4)
+              for (const x of list) {
+                expect(Number.isFinite(x)).toBe(true)
+                expect(Math.abs(x)).toBeLessThanOrEqual(1024)
+              }
             }
           }
         }

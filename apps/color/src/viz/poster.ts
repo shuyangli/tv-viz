@@ -2,6 +2,9 @@ import type { Visualization } from './types'
 
 const TAU = Math.PI * 2
 const INKS = 7
+/** How far the sun swells with bass and the flames rise with mid-range. */
+const SUN_SWELL = 0.08
+const FLAME_LIFT = 0.12
 
 const wrap = (time: number, rate: number, period: number): number => (time * rate) % period
 
@@ -98,13 +101,13 @@ vec3 viz(vec2 p, vec2 uv) {
   return mix(col, KEYLINE, line);
 }
 `,
-  uniforms(time) {
+  uniforms(time, _dt, audio) {
     return {
       u_warp: [wrap(time, 0.23, TAU), wrap(time, 0.17, TAU), wrap(time, 0.19, TAU), wrap(time, 0.29, TAU)],
       u_sun: [
         0.7 * Math.sin(time * 0.043),
         0.12 + 0.3 * Math.sin(time * 0.031 + 1.3),
-        0.46 + 0.1 * Math.sin(time * 0.071),
+        0.46 + 0.1 * Math.sin(time * 0.071) + SUN_SWELL * audio.bass,
         wrap(time, 0.15, 9),
       ],
       u_ph: [wrap(time, 0.41, TAU), wrap(time, -0.13, TAU), wrap(time, 0.3, INKS), wrap(time, 0.26, INKS)],
@@ -112,7 +115,7 @@ vec3 viz(vec2 p, vec2 uv) {
         wrap(time, 0.67, TAU),
         wrap(time, 0.058, TAU),
         wrap(time, 0.093, TAU),
-        0.72 + 0.2 * Math.sin(time * 0.047),
+        0.72 + 0.2 * Math.sin(time * 0.047) + FLAME_LIFT * audio.mid,
       ],
       u_halo: wrap(time, 0.11, 2),
       u_dr: [wrap(time, 0.37, TAU), wrap(time, -0.041, TAU), wrap(time, 0.077, TAU), wrap(time, 0.21, INKS)],

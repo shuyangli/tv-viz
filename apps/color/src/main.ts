@@ -1,3 +1,5 @@
+import { AudioAnalyser } from './audio/analyser'
+import { listenToMicrophone, simulateMicrophone } from './audio/source'
 import { actionForKey, type RemoteAction } from './input/remote'
 import { AdaptiveBudget, TV_BUDGET_OPTIONS } from './perf/adaptive'
 import { keepScreenAwake } from './platform/screensaver'
@@ -15,6 +17,14 @@ const MAX_FRAME_SECONDS = 0.1
 const DISSOLVE_SECONDS = 1.5
 const STARTUP_HUD_MS = 6000
 const FRAME_INTERVAL_SMOOTHING = 0.1
+/** How much faster a scene runs at full loudness and at the top of a beat. */
+const AUDIO_LEVEL_SPEED = 0.25
+const AUDIO_BEAT_SPEED = 0.7
+/** How much faster colours rotate when the mid-range is full. */
+const AUDIO_COLOR_SPEED = 3
+/** Fraction the picture punches in on a beat, and how far it dims between bass hits. */
+const AUDIO_ZOOM = 0.018
+const AUDIO_DIM = 0.1
 const HELP_TEXT = '◀ ▶ scene   ▲ ▼ speed   ● ● ● ● palette   OK info   BACK exit'
 
 /** webOS launches from file:// with no query string; `ares-launch --params '{"scene":2}'` arrives here instead. */
@@ -71,6 +81,10 @@ function main(): void {
   const params = launchParams()
   const palettes = new PaletteMixer()
   const budget = new AdaptiveBudget(TV_BUDGET_OPTIONS)
+  const analyser = new AudioAnalyser()
+  const onPacket = (packet: Parameters<AudioAnalyser['push']>[0]): void => analyser.push(packet, performance.now())
+  if (params.get('audio') === 'sim') simulateMicrophone(onPacket)
+  else listenToMicrophone(onPacket)
   const pins: Pins = { res: numberParam(params, 'res') }
   ;(window as unknown as { __pins: Pins }).__pins = pins
   const paletteIndex = numberParam(params, 'palette')
@@ -85,6 +99,7 @@ function main(): void {
   let lastTimestamp = performance.now()
   let averageFrameMs = 1000 / 60
   let renderFailed = false
+  let audio = analyser.update(0, lastTimestamp)
 
   function applySize(): void {
     renderer.setSize(Math.max(1, window.innerWidth), Math.max(1, window.innerHeight))
@@ -104,6 +119,7 @@ function main(): void {
         palettes.current.name +
         '  ·  ' +
         state +
+        (audio.presence > 0.5 ? '  ·  ♪' + (audio.bpm > 0 ? ' ' + Math.round(audio.bpm) + ' BPM' : '') : '') +
         '  ·  ' +
         stats.width +
         '×' +
@@ -179,9 +195,11 @@ function main(): void {
     lastTimestamp = timestamp
     const frameSeconds = Math.min(frameMs / 1000, MAX_FRAME_SECONDS)
     averageFrameMs += (Math.min(frameMs, 1000) - averageFrameMs) * FRAME_INTERVAL_SMOOTHING
-    const dt = paused ? 0 : frameSeconds * SPEED_STEPS[speedIndex]
+    audio = analyser.update(frameSeconds, timestamp)
+    const surge = 1 + AUDIO_LEVEL_SPEED * audio.level + AUDIO_BEAT_SPEED * audio.beat
+    const dt = paused ? 0 : frameSeconds * SPEED_STEPS[speedIndex] * surge
     time += dt
-    colorDrift = (colorDrift + dt * COLOR_DRIFT_PER_SECOND) % 1
+    colorDrift = (colorDrift + dt * COLOR_DRIFT_PER_SECOND * (1 + AUDIO_COLOR_SPEED * audio.mid)) % 1
     dissolve = Math.min(1, dissolve + frameSeconds / DISSOLVE_SECONDS)
     palettes.update(frameSeconds)
     budget.record(frameMs, timestamp)
@@ -190,10 +208,12 @@ function main(): void {
         viz: VISUALIZATIONS[sceneIndex],
         time,
         dt,
+        audio,
         palette: palettes.blend(),
         paletteDrift: colorDrift,
         blend: dissolve * dissolve * (3 - 2 * dissolve),
-        brightness: 1,
+        brightness: 1 - AUDIO_DIM * audio.presence * (1 - Math.max(audio.bass, audio.beat)),
+        zoom: 1 - AUDIO_ZOOM * audio.beat,
         pixels: pixelBudget(),
       })
     } catch (error) {

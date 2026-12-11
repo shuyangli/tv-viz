@@ -105,7 +105,12 @@ npx tsc --noEmit
 APP="$APP" npx vite build
 APP_ID="$(node -p "require('./dist/$APP/appinfo.json').id")"
 rm -rf "build/$APP"
-ares-package "dist/$APP" -o "build/$APP"
+SERVICE="apps/$APP/service"
+if [ -d "$SERVICE" ]; then
+  ares-package "dist/$APP" "$SERVICE" -o "build/$APP"
+else
+  ares-package "dist/$APP" -o "build/$APP"
+fi
 ares-install --device "$DEVICE" "build/$APP"/*.ipk
 ares-launch --device "$DEVICE" "$APP_ID"
 echo "deploy: launched $APP_ID on the $TV ($IP)"

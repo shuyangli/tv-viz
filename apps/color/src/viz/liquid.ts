@@ -2,6 +2,10 @@ import type { UniformValues, Visualization } from './types'
 
 const TAU = Math.PI * 2
 const BLOBS = 6
+/** How far the two blob layers swell with bass and mid-range, and how far a beat pushes the colour bands. */
+const BASS_SWELL = 0.28
+const MID_SWELL = 0.2
+const BEAT_SHIFT = 0.1
 
 /** Golden-ratio spread keeps the per-blob rates and offsets incommensurate. */
 function spread(i: number, k: number): number {
@@ -9,7 +13,7 @@ function spread(i: number, k: number): number {
 }
 
 /** Blob centre and squared radius on a slow two-term Lissajous path covering the 16:9 frame. */
-function blob(time: number, layer: number, i: number): readonly [number, number, number] {
+function blob(time: number, layer: number, i: number, swell: number): readonly [number, number, number] {
   const s = (k: number): number => spread(i + layer * 7, k)
   const dir = layer === 0 ? 1 : -1
   const x =
@@ -18,7 +22,7 @@ function blob(time: number, layer: number, i: number): readonly [number, number,
   const y =
     0.78 * Math.sin(dir * time * (0.014 + 0.02 * s(5)) + TAU * s(6)) +
     0.3 * Math.sin(time * (0.034 + 0.037 * s(7)) + TAU * s(8))
-  const r = 0.4 + 0.1 * layer + 0.15 * Math.sin(time * (0.06 + 0.07 * s(9)) + TAU * s(10))
+  const r = (0.4 + 0.1 * layer + 0.15 * Math.sin(time * (0.06 + 0.07 * s(9)) + TAU * s(10))) * (1 + swell)
   return [x, y, r * r]
 }
 
@@ -128,11 +132,11 @@ export const liquid: Visualization = {
   id: 'liquid',
   name: 'Liquid Light',
   fragment: FRAGMENT,
-  uniforms(time) {
+  uniforms(time, _dt, audio) {
     const values: Record<string, readonly number[]> = {}
     for (let i = 0; i < BLOBS; i++) {
-      values['u_a' + i] = blob(time, 0, i)
-      values['u_b' + i] = blob(time, 1, i)
+      values['u_a' + i] = blob(time, 0, i, BASS_SWELL * audio.bass)
+      values['u_b' + i] = blob(time, 1, i, MID_SWELL * audio.mid)
     }
     const swirl = (time * 0.013) % TAU
     const lightAngle = (time * 0.031) % TAU
@@ -146,7 +150,11 @@ export const liquid: Visualization = {
       u_pa: [(time * 0.11) % TAU, (time * 0.083) % TAU, (time * 0.171) % TAU, (time * 0.139) % TAU],
       u_pb: [(time * 0.097) % TAU, (time * 0.123) % TAU, (time * 0.153) % TAU, (time * 0.187) % TAU],
       u_pg: [(time * 0.071) % TAU, (time * 0.059) % TAU],
-      u_flow: [(time * 0.043) % 1, (time * 0.037) % 1, (time * 0.017) % 1],
+      u_flow: [
+        (time * 0.043 + BEAT_SHIFT * audio.beat) % 1,
+        (time * 0.037 + BEAT_SHIFT * audio.beat) % 1,
+        (time * 0.017) % 1,
+      ],
       u_light: [Math.cos(lightAngle), Math.sin(lightAngle)],
     }
     return out

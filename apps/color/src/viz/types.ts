@@ -1,3 +1,5 @@
+import type { AudioFeatures } from '../audio/analyser'
+
 export type UniformValue = number | readonly number[]
 
 export type UniformValues = Readonly<Record<string, UniformValue>>
@@ -20,6 +22,8 @@ export interface Visualization {
    * for a vector. `time` is scene seconds at the current speed, unbounded and in double
    * precision; `dt` is its advance since the last frame (0 while paused). Shaders run
    * in single precision, so every value returned must stay bounded: wrap phases here.
+   * `audio` is what the microphone hears, all zeros in silence; use it to swell and
+   * pulse what is already moving, never as the only source of motion.
    */
-  uniforms(time: number, dt: number): UniformValues
+  uniforms(time: number, dt: number, audio: AudioFeatures): UniformValues
 }

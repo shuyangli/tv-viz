@@ -1,0 +1,10 @@
+{
+  "id": "com.shuyangli.lightshow.audio",
+  "description": "Relays WLED sound-sync packets to the Light Show app",
+  "services": [
+    {
+      "name": "com.shuyangli.lightshow.audio",
+      "description": "Relays WLED sound-sync packets to the Light Show app"
+    }
+  ]
+}

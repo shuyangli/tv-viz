@@ -27,6 +27,32 @@ an OLED.
 | OK | Show or hide the info overlay |
 | Back | Exit |
 
+## Music
+
+With music playing in the room the scenes move with it: blobs and rings swell with the
+bass, the picture punches in slightly and motion surges on each beat, and colours turn
+faster as the mid-range fills. In silence the show is exactly what it is without a
+microphone. OK shows `♪` and the detected tempo while it is listening.
+
+The TV offers apps no microphone, so the sound comes from a [WLED](https://kno.wled.ge)
+device with a mic on the same network:
+
+- In WLED, under *Config → Usermods → AudioReactive*, enable it and set *Sync → Mode* to
+  *Send*. Stock ESP32 builds of WLED include this; no custom firmware is needed.
+- WLED multicasts a small packet about 45 times a second (239.0.0.1:11988). A web page
+  cannot receive UDP, so the app ships a background service (`apps/color/service`) that
+  does and passes volume and 16 frequency bands to the page.
+- Wi-Fi access points hold multicast back for sleeping clients, which delivers these
+  packets in bursts a third of a second apart. Turn on the access point's
+  multicast-to-unicast conversion (UniFi: *Multicast to Unicast* on the WiFi network), or
+  wire the TV.
+
+`apps/color/src/audio/analyser.ts` turns the packets into what scenes receive: bass, mid
+and treble scaled to the recent loudest so quiet and loud listening look alike, a beat
+pulse found from sudden rises in the bass, and a tempo. `?audio=sim` on the dev URL (and
+`--audio sim` for `npm run shot`) feeds a synthetic 120 BPM track for working without a
+microphone.
+
 ## Develop
 
 From the repo root, `npm run dev:color` serves this app. `?scene=ID|N&t=SECONDS&palette=N`
@@ -44,7 +70,8 @@ a GLSL ES 1.00 fragment that defines `vec3 viz(vec2 p, vec2 uv)`, and a `uniform
 function that feeds it. The prelude in `apps/color/src/viz/glsl.ts` supplies `palette(t)`, which
 follows the colour keys and drifts slowly on its own. Time reaches a shader only through
 uniforms computed in JavaScript, wrapped there so they stay exact however long the show
-runs. A scene that sets `feedback` can read its own previous frame through `u_prev`.
+runs. `uniforms` also receives what the microphone hears, all zeros in silence. A scene
+that sets `feedback` can read its own previous frame through `u_prev`.
 
 ## Why it is built this way
 
