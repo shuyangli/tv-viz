@@ -39,6 +39,10 @@ device with a mic on the same network:
 
 - In WLED, under *Config → Usermods → AudioReactive*, enable it and set *Sync → Mode* to
   *Send*. Stock ESP32 builds of WLED include this; no custom firmware is needed.
+- Set `WLED_HOST` in `apps/color/service/audio.js` to the device's address. The app
+  switches the usermod on while the show is on screen and off when it is closed or
+  hidden, so the WLED is not listening and broadcasting the rest of the time. The switch
+  is not saved on the WLED: after a power cycle it broadcasts until the show next closes.
 - WLED multicasts a small packet about 45 times a second (239.0.0.1:11988). A web page
   cannot receive UDP, so the app ships a background service (`apps/color/service`) that
   does and passes volume and 16 frequency bands to the page.

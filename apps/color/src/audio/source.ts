@@ -16,7 +16,9 @@ type Listener = (packet: AudioPacket) => void
 
 /**
  * Subscribes to the app's background service, which relays the WLED sound-sync packets
- * a web page cannot receive itself. Outside webOS there is no bridge and nothing happens.
+ * a web page cannot receive itself. The service has the WLED broadcast only while
+ * someone is subscribed, so the subscription is dropped whenever the app is hidden.
+ * Outside webOS there is no bridge and nothing happens.
  */
 export function listenToMicrophone(onPacket: Listener): void {
   const scope = window as unknown as { WebOSServiceBridge?: BridgeConstructor; PalmServiceBridge?: BridgeConstructor }
@@ -25,8 +27,14 @@ export function listenToMicrophone(onPacket: Listener): void {
   let bridge: ServiceBridge | null = null
   let lastMessageMs = 0
 
-  function connect(): void {
+  function disconnect(): void {
     if (bridge && bridge.cancel) bridge.cancel()
+    bridge = null
+  }
+
+  function connect(): void {
+    disconnect()
+    lastMessageMs = Date.now()
     bridge = new Bridge!()
     bridge.onservicecallback = (message) => {
       lastMessageMs = Date.now()
@@ -42,9 +50,14 @@ export function listenToMicrophone(onPacket: Listener): void {
     bridge.call(SERVICE_URI, JSON.stringify({ subscribe: true }))
   }
 
-  connect()
+  if (!document.hidden) connect()
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) disconnect()
+    else connect()
+  })
+  window.addEventListener('pagehide', disconnect)
   window.setInterval(() => {
-    if (Date.now() - lastMessageMs > RECONNECT_MS) connect()
+    if (!document.hidden && Date.now() - lastMessageMs > RECONNECT_MS) connect()
   }, RECONNECT_MS)
 }
 
