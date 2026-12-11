@@ -55,3 +55,18 @@ body {
   font-size: 1.9vh;
   opacity: 0.65;
 }
+
+/* Half the viewport wide, which is one canvas pixel per screen pixel on the TV. */
+.meter {
+  position: fixed;
+  right: 4vw;
+  top: 5vh;
+  width: 50vw;
+  border-radius: 1.2vh;
+  display: none;
+  pointer-events: none;
+}
+
+.meter.visible {
+  display: block;
+}

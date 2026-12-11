@@ -10,6 +10,7 @@ export type RemoteAction =
   | 'green'
   | 'yellow'
   | 'blue'
+  | 'meter'
 
 /** webOS remote key codes, from the LG "Remote Control" developer guide. */
 const WEBOS_KEY_CODES: Readonly<Record<number, RemoteAction>> = {
@@ -26,6 +27,7 @@ const WEBOS_KEY_CODES: Readonly<Record<number, RemoteAction>> = {
   404: 'green',
   405: 'yellow',
   406: 'blue',
+  48: 'meter',
 }
 
 /** Desktop keys so the app is usable in a laptop browser while developing. */
@@ -42,6 +44,7 @@ const DESKTOP_KEYS: Readonly<Record<string, RemoteAction>> = {
   g: 'green',
   y: 'yellow',
   b: 'blue',
+  m: 'meter',
 }
 
 export function actionForKey(keyCode: number, key: string): RemoteAction | null {

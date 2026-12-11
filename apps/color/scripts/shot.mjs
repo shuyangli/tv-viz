@@ -1,5 +1,5 @@
 // Screenshots a visualization in headless Chrome (software GL) and reports shader errors.
-//   node scripts/shot.mjs --scene liquid --t 0,30,90 --out /tmp/shots [--palette 1] [--wait 1500] [--size 960x540] [--audio sim]
+//   node scripts/shot.mjs --scene liquid --t 0,30,90 --out /tmp/shots [--palette 1] [--wait 1500] [--size 960x540] [--audio sim] [--meter 1]
 // Each time in --t is loaded fresh at that scene time and left running for --wait ms first,
 // so feedback scenes have frames to build on. Exits 1 if the page logged an error.
 import { mkdirSync } from 'node:fs'
@@ -20,6 +20,7 @@ const out = arg('out', 'shots')
 const palette = arg('palette', '')
 const wait = Number(arg('wait', '1500'))
 const audio = arg('audio', '')
+const meter = arg('meter', '')
 const [width, height] = arg('size', '960x540').split('x').map(Number)
 
 mkdirSync(out, { recursive: true })
@@ -41,7 +42,7 @@ try {
   })
   page.on('pageerror', (error) => errors.push(String(error)))
   for (const t of times) {
-    await page.goto(base + '?res=1&scene=' + scene + '&t=' + t + (palette === '' ? '' : '&palette=' + palette) + (audio === '' ? '' : '&audio=' + audio))
+    await page.goto(base + '?res=1&scene=' + scene + '&t=' + t + (palette === '' ? '' : '&palette=' + palette) + (audio === '' ? '' : '&audio=' + audio) + (meter === '' ? '' : '&meter=' + meter))
     await page.addStyleTag({ content: '#hud { display: none }' })
     await new Promise((resolve) => setTimeout(resolve, wait))
     const file = join(out, scene + '-p' + (palette === '' ? 0 : palette) + '-t' + t + '.png')

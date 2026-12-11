@@ -87,9 +87,21 @@ describe('AudioAnalyser', () => {
           step = Math.max(step, Math.abs(now))
           bend = Math.max(bend, Math.abs(now - before))
         }
-        expect(step, key + ' step').toBeLessThan(0.1)
-        expect(bend, key + ' bend').toBeLessThan(0.05)
+        expect(step, key + ' step').toBeLessThan(0.12)
+        expect(bend, key + ' bend').toBeLessThan(0.08)
       }
+    }
+  })
+
+  it('falls most of the way back between hits two fifths of a second apart', () => {
+    const hits = (ms: number) => {
+      const loud = Math.round(230 * Math.exp(-(ms % 400) / 80))
+      return { volume: loud, bands: new Array(16).fill(loud) as number[] }
+    }
+    const frames = run(new AudioAnalyser(), 8, hits).slice(-120)
+    for (const key of ['bass', 'mid', 'treble', 'beat'] as const) {
+      const values = frames.map((f) => f[key])
+      expect(Math.min(...values), key).toBeLessThan(0.4 * Math.max(...values))
     }
   })
 

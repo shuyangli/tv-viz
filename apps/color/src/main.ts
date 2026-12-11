@@ -5,6 +5,7 @@ import { AdaptiveBudget, TV_BUDGET_OPTIONS } from './perf/adaptive'
 import { keepScreenAwake } from './platform/screensaver'
 import { Renderer } from './render/renderer'
 import { Hud } from './ui/hud'
+import { AudioMeter } from './ui/meter'
 import { VISUALIZATIONS } from './viz'
 import { PaletteMixer } from './viz/palette'
 
@@ -25,7 +26,7 @@ const AUDIO_COLOR_SPEED = 3
 /** Fraction the picture punches in on a beat, and how far it dims between bass hits. */
 const AUDIO_ZOOM = 0.012
 const AUDIO_DIM = 0.1
-const HELP_TEXT = '◀ ▶ scene   ▲ ▼ speed   ● ● ● ● palette   OK info   BACK exit'
+const HELP_TEXT = '◀ ▶ scene   ▲ ▼ speed   ● ● ● ● palette   OK info, again for sound meter   BACK exit'
 
 /** webOS launches from file:// with no query string; `ares-launch --params '{"scene":2}'` arrives here instead. */
 function launchParams(): URLSearchParams {
@@ -68,10 +69,14 @@ interface Pins {
 function main(): void {
   const stage = document.getElementById('stage')
   const hudRoot = document.getElementById('hud')
-  if (!(stage instanceof HTMLCanvasElement) || !hudRoot) throw new Error('missing #stage or #hud')
+  const meterCanvas = document.getElementById('meter')
+  if (!(stage instanceof HTMLCanvasElement) || !hudRoot || !(meterCanvas instanceof HTMLCanvasElement)) {
+    throw new Error('missing #stage, #hud or #meter')
+  }
   const canvas: HTMLCanvasElement = stage
 
   const hud = new Hud(hudRoot)
+  const meter = new AudioMeter(meterCanvas)
   const created = Renderer.create(canvas)
   if (!created) {
     hud.show({ title: 'Light Show', subtitle: 'WebGL is unavailable on this device', help: '' }, 60000)
@@ -85,6 +90,7 @@ function main(): void {
   const onPacket = (packet: Parameters<AudioAnalyser['push']>[0]): void => analyser.push(packet, performance.now())
   if (params.get('audio') === 'sim') simulateMicrophone(onPacket)
   else listenToMicrophone(onPacket)
+  if (params.get('meter') === '1') meter.show()
   const pins: Pins = { res: numberParam(params, 'res') }
   ;(window as unknown as { __pins: Pins }).__pins = pins
   const paletteIndex = numberParam(params, 'palette')
@@ -144,8 +150,18 @@ function main(): void {
         window.close()
         return
       case 'ok':
-        if (hud.visible) hud.hide()
-        else hudInfo()
+        if (meter.visible) {
+          meter.hide()
+          hud.hide()
+        } else if (hud.visible) {
+          hud.hide()
+          meter.show()
+        } else {
+          hudInfo()
+        }
+        return
+      case 'meter':
+        meter.toggle()
         return
       case 'left':
         changeScene(-1)
@@ -203,6 +219,22 @@ function main(): void {
     dissolve = Math.min(1, dissolve + frameSeconds / DISSOLVE_SECONDS)
     palettes.update(frameSeconds)
     budget.record(frameMs, timestamp)
+    const brightness = 1 - AUDIO_DIM * audio.presence * (1 - Math.max(audio.bass, audio.beat))
+    const zoom = 1 - AUDIO_ZOOM * audio.beat
+    meter.update(
+      {
+        packet: analyser.latest,
+        features: audio,
+        packetCount: analyser.packetCount,
+        beatCount: analyser.beatCount,
+        outputs: [
+          'speed ×' + surge.toFixed(2),
+          'zoom ' + ((1 - zoom) * 100).toFixed(1) + '%',
+          'brightness ' + Math.round(brightness * 100) + '%',
+        ],
+      },
+      timestamp,
+    )
     try {
       renderer.render({
         viz: VISUALIZATIONS[sceneIndex],
@@ -212,8 +244,8 @@ function main(): void {
         palette: palettes.blend(),
         paletteDrift: colorDrift,
         blend: dissolve * dissolve * (3 - 2 * dissolve),
-        brightness: 1 - AUDIO_DIM * audio.presence * (1 - Math.max(audio.bass, audio.beat)),
-        zoom: 1 - AUDIO_ZOOM * audio.beat,
+        brightness,
+        zoom,
         pixels: pixelBudget(),
       })
     } catch (error) {

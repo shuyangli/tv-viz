@@ -47,6 +47,12 @@ device with a mic on the same network:
   multicast-to-unicast conversion (UniFi: *Multicast to Unicast* on the WiFi network), or
   wire the TV.
 
+Pressing OK a second time while the info is showing opens a sound meter (OK again closes
+it; `0` on the remote or `m` on a keyboard toggles it directly, and `?meter=1` starts with
+it open). It shows the 16 bands and volume as the microphone reports them, the values the
+scenes receive, what those are doing to speed, zoom and brightness, and the last six
+seconds of bass, mid, treble and beat with a mark at each detected beat.
+
 `apps/color/src/audio/analyser.ts` turns the packets into what scenes receive: bass, mid
 and treble scaled to the recent loudest so quiet and loud listening look alike, a beat
 pulse found from sudden rises in the bass, and a tempo. `?audio=sim` on the dev URL (and
