@@ -7,7 +7,7 @@ const HALF_WIDTH = 1.6
 const GOLDEN = 0.6180339887
 /** Extra outward zoom per second at full bass, and how much a beat enlarges the seed orbs. */
 const BASS_BLOOM = 0.9
-const BEAT_SWELL = 0.5
+const BEAT_SWELL = 0.35
 
 /** Steps by the golden ratio each frame so a pixel's rounding dither averages out instead of random-walking. */
 let ditherPhase = 0

@@ -10,7 +10,7 @@ const PETALS = [24, 24, 18, 18, 12, 18, 12, 12, 6, 6]
 
 /** How far rings swell with the music, and how much a beat enlarges the central seed. */
 const RING_SWELL = 0.07
-const SEED_KICK = 1.4
+const SEED_KICK = 0.8
 
 const wrap = (time: number, rate: number, period = 1): number => (time * rate) % period
 

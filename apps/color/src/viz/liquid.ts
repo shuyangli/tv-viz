@@ -5,7 +5,7 @@ const BLOBS = 6
 /** How far the two blob layers swell with bass and mid-range, and how far a beat pushes the colour bands. */
 const BASS_SWELL = 0.28
 const MID_SWELL = 0.2
-const BEAT_SHIFT = 0.1
+const BEAT_SHIFT = 0.06
 
 /** Golden-ratio spread keeps the per-blob rates and offsets incommensurate. */
 function spread(i: number, k: number): number {

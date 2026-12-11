@@ -4,7 +4,11 @@ export interface AudioPacket {
   readonly bands: readonly number[]
 }
 
-/** What the scenes react to. Every value is 0 when there is no sound, so silence leaves the show unchanged. */
+/**
+ * What the scenes react to. Every value is 0 when there is no sound, so silence leaves
+ * the show unchanged, and every value eases in and out over several frames: none of them
+ * jumps, however abrupt the sound.
+ */
 export interface AudioFeatures {
   /** 1 while sound is being heard, fading to 0 in silence. */
   readonly presence: number
@@ -13,13 +17,15 @@ export interface AudioFeatures {
   readonly bass: number
   readonly mid: number
   readonly treble: number
-  /** Jumps to 1 on a beat and decays over about a quarter of a second. */
+  /** Swells towards 1 over about a quarter of a second after a beat, then falls away over the next half second. */
   readonly beat: number
+  /** Loudness averaged over a couple of seconds: how intense the music is, not its individual hits. */
+  readonly energy: number
   /** Tempo of recent beats, or 0 when unknown. */
   readonly bpm: number
 }
 
-export const SILENT: AudioFeatures = { presence: 0, level: 0, bass: 0, mid: 0, treble: 0, beat: 0, bpm: 0 }
+export const SILENT: AudioFeatures = { presence: 0, level: 0, bass: 0, mid: 0, treble: 0, beat: 0, energy: 0, bpm: 0 }
 
 export const BAND_COUNT = 16
 const BASS_END = 4
@@ -28,9 +34,16 @@ const MID_END = 10
 /** Band groups are scaled by their own recent peak, so quiet and loud listening look alike. */
 const PEAK_DECAY_SECONDS = 12
 const PEAK_FLOOR = 0.06
-const ATTACK_SECONDS = 0.035
-const RELEASE_SECONDS = 0.28
-const BEAT_DECAY_SECONDS = 0.22
+const ATTACK_SECONDS = 0.07
+const RELEASE_SECONDS = 0.45
+/** A second low-pass after the attack and release, which rounds the corner where a hit starts. */
+const EASE_SECONDS = 0.09
+const BEAT_DECAY_SECONDS = 0.45
+const BEAT_EASE_SECONDS = 0.09
+/** Restores the height the two beat low-passes take off a pulse. */
+const BEAT_GAIN = 1.6
+const ENERGY_RISE_SECONDS = 1.0
+const ENERGY_FALL_SECONDS = 2.2
 /** A rise in the bass counts as a beat when it exceeds this multiple of the recent average rise. */
 const BEAT_RATIO = 2.4
 const BEAT_MIN_FLUX = 0.025
@@ -53,10 +66,11 @@ function mean(values: readonly number[], from: number, to: number): number {
   return sum / ((to - from) * 255)
 }
 
-/** Follows one normalised quantity: fast up, slow down. */
+/** Follows one normalised quantity: up quickly, down slowly, with the corners rounded. */
 class Follower {
   private peak = PEAK_FLOOR
   private target = 0
+  private envelope = 0
   value = 0
 
   feed(raw: number, dtSeconds: number): void {
@@ -69,7 +83,13 @@ class Follower {
   }
 
   step(dtSeconds: number): void {
-    this.value = approach(this.value, this.target, dtSeconds, this.target > this.value ? ATTACK_SECONDS : RELEASE_SECONDS)
+    this.envelope = approach(
+      this.envelope,
+      this.target,
+      dtSeconds,
+      this.target > this.envelope ? ATTACK_SECONDS : RELEASE_SECONDS,
+    )
+    this.value = approach(this.value, this.envelope, dtSeconds, EASE_SECONDS)
   }
 }
 
@@ -85,7 +105,10 @@ export class AudioAnalyser {
   private readonly treble = new Follower()
   private previous: readonly number[] | null = null
   private fluxMean = 0
+  private beatPulse = 0
+  private beatEased = 0
   private beat = 0
+  private energy = 0
   private presence = 0
   private lastPacketMs = -Infinity
   private lastSoundMs = -Infinity
@@ -111,7 +134,7 @@ export class AudioAnalyser {
       nowMs - (this.beatTimes.length ? this.beatTimes[this.beatTimes.length - 1] : -Infinity) > BEAT_MIN_INTERVAL_MS
     this.fluxMean = approach(this.fluxMean, flux, dt, FLUX_MEAN_SECONDS)
     if (isBeat) {
-      this.beat = 1
+      this.beatPulse = 1
       this.beatTimes.push(nowMs)
     }
     if (packet.volume > 0 || flux > 0) this.lastSoundMs = nowMs
@@ -128,7 +151,15 @@ export class AudioAnalyser {
     this.bass.step(dtSeconds)
     this.mid.step(dtSeconds)
     this.treble.step(dtSeconds)
-    this.beat *= Math.exp(-dtSeconds / BEAT_DECAY_SECONDS)
+    this.beatPulse *= Math.exp(-dtSeconds / BEAT_DECAY_SECONDS)
+    this.beatEased = approach(this.beatEased, this.beatPulse, dtSeconds, BEAT_EASE_SECONDS)
+    this.beat = approach(this.beat, this.beatEased, dtSeconds, BEAT_EASE_SECONDS)
+    this.energy = approach(
+      this.energy,
+      this.level.value,
+      dtSeconds,
+      this.level.value > this.energy ? ENERGY_RISE_SECONDS : ENERGY_FALL_SECONDS,
+    )
     this.presence = approach(this.presence, nowMs - this.lastSoundMs < SILENCE_MS ? 1 : 0, dtSeconds, PRESENCE_SECONDS)
     if (this.presence < 1e-3) return SILENT
     const p = this.presence
@@ -138,7 +169,8 @@ export class AudioAnalyser {
       bass: this.bass.value * p,
       mid: this.mid.value * p,
       treble: this.treble.value * p,
-      beat: this.beat * p,
+      beat: Math.min(1, this.beat * BEAT_GAIN) * p,
+      energy: this.energy * p,
       bpm: this.tempo(nowMs),
     }
   }

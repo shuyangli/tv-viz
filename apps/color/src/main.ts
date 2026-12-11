@@ -17,13 +17,13 @@ const MAX_FRAME_SECONDS = 0.1
 const DISSOLVE_SECONDS = 1.5
 const STARTUP_HUD_MS = 6000
 const FRAME_INTERVAL_SMOOTHING = 0.1
-/** How much faster a scene runs at full loudness and at the top of a beat. */
-const AUDIO_LEVEL_SPEED = 0.25
-const AUDIO_BEAT_SPEED = 0.7
+/** How much faster a scene runs when the music is at its most intense, and at the top of a beat. */
+const AUDIO_ENERGY_SPEED = 0.4
+const AUDIO_BEAT_SPEED = 0.25
 /** How much faster colours rotate when the mid-range is full. */
 const AUDIO_COLOR_SPEED = 3
 /** Fraction the picture punches in on a beat, and how far it dims between bass hits. */
-const AUDIO_ZOOM = 0.018
+const AUDIO_ZOOM = 0.012
 const AUDIO_DIM = 0.1
 const HELP_TEXT = '◀ ▶ scene   ▲ ▼ speed   ● ● ● ● palette   OK info   BACK exit'
 
@@ -196,7 +196,7 @@ function main(): void {
     const frameSeconds = Math.min(frameMs / 1000, MAX_FRAME_SECONDS)
     averageFrameMs += (Math.min(frameMs, 1000) - averageFrameMs) * FRAME_INTERVAL_SMOOTHING
     audio = analyser.update(frameSeconds, timestamp)
-    const surge = 1 + AUDIO_LEVEL_SPEED * audio.level + AUDIO_BEAT_SPEED * audio.beat
+    const surge = 1 + AUDIO_ENERGY_SPEED * audio.energy + AUDIO_BEAT_SPEED * audio.beat
     const dt = paused ? 0 : frameSeconds * SPEED_STEPS[speedIndex] * surge
     time += dt
     colorDrift = (colorDrift + dt * COLOR_DRIFT_PER_SECOND * (1 + AUDIO_COLOR_SPEED * audio.mid)) % 1

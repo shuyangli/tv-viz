@@ -39,14 +39,16 @@ describe('AudioAnalyser', () => {
   it('pulses once per beat', () => {
     const frames = run(new AudioAnalyser(), 10, simulatedPacket).slice(-300)
     let rises = 0
-    for (let i = 1; i < frames.length; i++) if (frames[i].beat > frames[i - 1].beat + 0.3) rises++
+    for (let i = 2; i < frames.length; i++) {
+      if (frames[i - 1].beat <= frames[i - 2].beat && frames[i].beat > frames[i - 1].beat) rises++
+    }
     expect(rises).toBeGreaterThanOrEqual(9)
     expect(rises).toBeLessThanOrEqual(11)
   })
 
   it('keeps every feature within 0 to 1', () => {
     for (const f of run(new AudioAnalyser(), 6, simulatedPacket)) {
-      for (const value of [f.presence, f.level, f.bass, f.mid, f.treble, f.beat]) {
+      for (const value of [f.presence, f.level, f.bass, f.mid, f.treble, f.beat, f.energy]) {
         expect(value).toBeGreaterThanOrEqual(0)
         expect(value).toBeLessThanOrEqual(1)
       }
@@ -62,6 +64,33 @@ describe('AudioAnalyser', () => {
     const hushed = run(new AudioAnalyser(), 8, soft)
     const peak = (frames: AudioFeatures[]) => Math.max(...frames.slice(-120).map((f) => f.bass))
     expect(peak(hushed)).toBeGreaterThan(peak(loud) * 0.8)
+  })
+
+  it('eases every feature, even for irregular claps', () => {
+    const claps = [300, 720, 1100, 1900, 2150, 2400, 3600, 3980, 4200, 5400, 5650, 6800, 7050, 7300, 8500]
+    const clapping = (ms: number) => {
+      let since = Infinity
+      for (const t of claps) if (ms >= t) since = Math.min(since, ms - t)
+      const loud = Math.round(230 * Math.exp(-since / 90))
+      return { volume: loud, bands: new Array(16).fill(loud) as number[] }
+    }
+    const keys = ['level', 'bass', 'mid', 'treble', 'beat', 'energy'] as const
+    for (const source of [clapping, simulatedPacket]) {
+      const frames = run(new AudioAnalyser(), 9.5, source)
+      expect(Math.max(...frames.map((f) => f.beat))).toBeGreaterThan(0.6)
+      for (const key of keys) {
+        let step = 0
+        let bend = 0
+        for (let i = 2; i < frames.length; i++) {
+          const now = frames[i][key] - frames[i - 1][key]
+          const before = frames[i - 1][key] - frames[i - 2][key]
+          step = Math.max(step, Math.abs(now))
+          bend = Math.max(bend, Math.abs(now - before))
+        }
+        expect(step, key + ' step').toBeLessThan(0.1)
+        expect(bend, key + ' bend').toBeLessThan(0.05)
+      }
+    }
   })
 
   it('fades out when the music stops and when packets stop', () => {

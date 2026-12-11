@@ -4,7 +4,7 @@ import { resolutionStep } from '../src/render/renderer'
 import { VISUALIZATIONS } from '../src/viz'
 import { evalPalette, PaletteMixer, PALETTES } from '../src/viz/palette'
 
-const LOUD: AudioFeatures = { presence: 1, level: 1, bass: 1, mid: 1, treble: 1, beat: 1, bpm: 120 }
+const LOUD: AudioFeatures = { presence: 1, level: 1, bass: 1, mid: 1, treble: 1, beat: 1, energy: 1, bpm: 120 }
 
 describe('visualizations', () => {
   it('have unique ids', () => {
