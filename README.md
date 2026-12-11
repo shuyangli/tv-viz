@@ -1,94 +1,40 @@
-# tv-light-show
+# tv-viz
 
-Ambient psychedelic light show for LG webOS TVs. Built for the LG CX (webOS 5.x, Chromium 68).
+Ambient visualizers for LG webOS TVs, built for the LG CX (webOS 5.x, Chromium 68). Two
+apps live here and install side by side:
 
-Five full-screen scenes in the spirit of a 1960s liquid light show, each a single fragment
-shader that never repeats and never holds still:
+| App | What it is | Details |
+| --- | --- | --- |
+| `fractal` | Endless zooms into the Mandelbrot set and its relatives | [apps/fractal](apps/fractal/README.md) |
+| `color` | A psychedelic light show: five 1960s-style shader scenes | [apps/color](apps/color/README.md) |
 
-| Scene | What it is |
-| --- | --- |
-| Liquid Light | Oil-and-water projector blobs that merge, split and swirl |
-| Mandala | A breathing kaleidoscope of counter-rotating petal rings |
-| Wormhole | An endless flight down a twisting op-art tunnel |
-| Echo Chamber | Analog video feedback: recursive trails of rainbow light |
-| Fillmore | A concert poster come alive in flat, vibrating bands of ink |
-
-Scenes only change when you press ◀ ▶. There is no static UI, so it is safe to leave on
-an OLED.
-
-## Remote
-
-| Key | Action |
-| --- | --- |
-| ◀ ▶ | Previous / next scene (scenes never change on their own) |
-| ▲ ▼ | Faster / slower |
-| Red, Green, Yellow, Blue | Pick a palette: Rainbow, Acid, Sunshine, Blacklight |
-| Play / Pause | Pause |
-| OK | Show or hide the info overlay |
-| Back | Exit |
+Neither has static UI, so both are safe to leave on an OLED.
 
 ## Develop
 
 ```bash
 npm install
-npm run dev        # desktop preview, same keys via keyboard (Esc, arrows, space, r/g/y/b)
+npm run dev:fractal   # or dev:color; desktop preview, remote keys on the keyboard (Esc, arrows, space, r/g/y/b)
 npm test
-npm run build      # dist/ ready for webOS
+npm run build         # dist/fractal and dist/color, ready for webOS
 ```
 
-`?scene=ID|N&t=SECONDS&palette=N` on the dev URL jumps straight into a scene, and `?res=F`
-pins the render resolution to a fraction of the viewport instead of letting it adapt
-(`window.__pins.res` does the same at runtime). OK shows the render resolution and the
-frame time against its baseline.
+`APP=fractal|color` selects the app for any other Vite command.
 
-`npm run shot -- --scene liquid --t 0,30,90 --palette 1 --out shots` screenshots a scene
-in headless Chrome with software GL and prints the shader log if it fails to compile.
-
-## Adding a scene
-
-A scene is one object in `src/viz/` (see `src/viz/types.ts`), listed in `src/viz/index.ts`:
-a GLSL ES 1.00 fragment that defines `vec3 viz(vec2 p, vec2 uv)`, and a `uniforms(time, dt)`
-function that feeds it. The prelude in `src/viz/glsl.ts` supplies `palette(t)`, which
-follows the colour keys and drifts slowly on its own. Time reaches a shader only through
-uniforms computed in JavaScript, wrapped there so they stay exact however long the show
-runs. A scene that sets `feedback` can read its own previous frame through `u_prev`.
-
-## Deploy to the TV
+## Deploy to a TV
 
 On the TV, install **Developer Mode** from the LG Content Store, sign in with an LG
 developer account and turn on *Dev Mode Status*. Then:
 
 ```bash
-./deploy.sh
+./deploy.sh fractal
+./deploy.sh color
 ```
 
-That checks the TV is reachable, opens the ssh tunnel the webOS CLI needs, builds,
-packages the `.ipk`, installs it and launches it. It is pre-configured for the CX at
-192.168.1.98; `TV_IP=` overrides the address and `TV_PASSPHRASE=` supplies the key
-passphrase shown in the Developer Mode app instead of typing it. Developer Mode sessions
-expire after 50 hours unless you extend them in the app. `npm run inspect` opens remote
-DevTools against the running app.
-
-## Why it is built this way
-
-- **Chromium 68** means no OffscreenCanvas, no optional chaining, and no `Array.flat`.
-  The build targets `chrome68` and TypeScript's lib is pinned to ES2018.
-- webOS loads apps from `file://`, which rejects `<script type="module">`. The build
-  emits a single classic IIFE and swaps `type="module"` for `defer`.
-- Rendering is WebGL1. Each frame the scene shader draws into an offscreen target, and a
-  one-tap present pass copies it to a canvas of the same size, dissolving from the last
-  frame of the previous scene after a scene change and adding a little noise against
-  banding. The canvas is smaller than the panel and the compositor scales it up for
-  free; a present pass at 1080p is the dearest per-pixel work there is on the CX's
-  Mali-G51.
-- A budget controller steers one knob, pixels shaded per frame, from frame intervals
-  measured relative to a baseline taken at 640×360. The baseline matters because the TV
-  does not always present at 60 Hz: with the panel in a 50 Hz mode, one frame in five is
-  late before any work is done, and a controller aiming at 16.7 ms collapses. Growth is a
-  probe with exponential back-off after failures, reset whenever the scene changes;
-  shrinking while already at the minimum re-measures the baseline. The renderer snaps the
-  budget to a few resolution steps between a third of the viewport and all of it, so the
-  frame rate holds and a heavier scene is softer rather than slower.
-- Scenes are written to a per-pixel cost budget (a few dozen transcendental calls, short
-  constant loops, no texture taps outside the feedback scene) and keep everything that
-  does not vary per pixel in JavaScript.
+That finds the TV, opens the ssh tunnel the webOS CLI needs, builds the app, packages the
+`.ipk`, installs it and launches it. Two TVs are pre-configured, the CX (`cx`) and the W6
+(`w6`); with both on, name one: `./deploy.sh color w6`. `TV_PASSPHRASE=` supplies the key
+passphrase shown in the Developer Mode app instead of typing it, and is required the
+first time a TV is used, along with *Key Server* switched on in that app. `TV_IP=`
+overrides a TV's address. Developer Mode sessions expire after 50 hours unless you extend
+them in the app.

@@ -6,7 +6,7 @@ interface ServiceBridge {
 type BridgeConstructor = new () => ServiceBridge
 
 const POWER_SERVICE = 'luna://com.webos.service.tvpower/power/'
-const CLIENT_NAME = 'com.shuyangli.fractals.screensaver'
+const CLIENT_NAME = 'com.shuyangli.lightshow.screensaver'
 
 /**
  * webOS asks subscribed apps before it starts its screensaver and starts it unless one

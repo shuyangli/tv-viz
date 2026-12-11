@@ -1,7 +1,15 @@
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { defineConfig, type Plugin } from 'vitest/config'
 
-/** LG CX ships webOS 5.x, whose web engine is Chromium 68. */
+/** The oldest target, the LG CX, ships webOS 5.x, whose web engine is Chromium 68. */
 const WEBOS_CHROMIUM_TARGET = 'chrome68'
+
+const REPO = dirname(fileURLToPath(import.meta.url))
+const APPS = ['fractal', 'color']
+/** Which app under apps/ to serve or build. */
+const APP = process.env.APP || 'color'
+if (APPS.indexOf(APP) < 0) throw new Error('APP must be one of: ' + APPS.join(', '))
 
 /**
  * webOS loads apps from file://, where Chromium refuses module scripts as a CORS
@@ -23,10 +31,13 @@ function classicDeferredScript(): Plugin {
 }
 
 export default defineConfig({
+  root: resolve(REPO, 'apps', APP),
   base: './',
   plugins: [classicDeferredScript()],
   build: {
     target: WEBOS_CHROMIUM_TARGET,
+    outDir: resolve(REPO, 'dist', APP),
+    emptyOutDir: true,
     modulePreload: { polyfill: false },
     assetsDir: '.',
     rollupOptions: {
@@ -39,7 +50,8 @@ export default defineConfig({
     },
   },
   test: {
+    root: REPO,
     environment: 'node',
-    include: ['tests/**/*.test.ts'],
+    include: ['apps/*/tests/**/*.test.ts'],
   },
 })
